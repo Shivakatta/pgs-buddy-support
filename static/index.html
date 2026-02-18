@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>PG Finder Bot</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body { margin:0; font-family:'Inter', sans-serif; background:#e5ddd5; display:flex; justify-content:center; align-items:center; height:100vh; }
+.chat-container { width:400px; height:600px; background:#f8f9fa; border-radius:12px; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,0.2); }
+.header { background:#075e54; color:white; padding:16px; text-align:center; font-weight:600; font-size:1.2em; }
+#chat { flex:1; padding:16px; overflow-y:auto; display:flex; flex-direction:column; gap:10px; }
+.message { max-width:70%; padding:12px 16px; border-radius:20px; line-height:1.4; word-wrap:break-word; white-space:pre-wrap; position:relative; }
+.user { align-self:flex-end; background:#dcf8c6; border-bottom-right-radius:4px; }
+.bot { align-self:flex-start; background:#ffffff; border-bottom-left-radius:4px; box-shadow:0 1px 2px rgba(0,0,0,0.1); }
+.bot::before { content:""; position:absolute; width:10px; height:10px; left:-5px; bottom:0; background:#ffffff; transform:rotate(45deg); }
+.input-area { display:flex; border-top:1px solid #ddd; background:#f0f0f0; }
+#queryInput { flex:1; border:none; padding:14px; font-size:1em; outline:none; border-radius:0; }
+#sendBtn { border:none; background:#075e54; color:white; padding:0 20px; cursor:pointer; transition:0.2s; }
+#sendBtn:hover { background:#064c43; }
+#sendBtn:disabled { background:#9e9e9e; cursor:default; }
+.typing { font-style:italic; opacity:0.7; }
+</style>
+</head>
+<body>
+
+<div class="chat-container">
+  <div class="header">PG Finder Bot</div>
+  <div id="chat"></div>
+  <div class="input-area">
+    <input type="text" id="queryInput" placeholder="Ask me anything..." />
+    <button id="sendBtn">Send</button>
+  </div>
+</div>
+
+<script>
+const chat = document.getElementById('chat');
+const input = document.getElementById('queryInput');
+const sendBtn = document.getElementById('sendBtn');
+
+// User location
+const userLat = 12.9716;
+const userLong = 77.5946;
+
+// Add message to chat
+function addMessage(text, className) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  div.className = 'message ' + className;
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+  return div;
+}
+
+// Format PG response
+function formatPGList(pgs) {
+  if (!pgs || pgs.length === 0) return "No PGs found matching your query.";
+  return pgs.map(pg =>
+`🏠 ${pg.name}
+💰 Cost: ₹${pg.cost}
+📶 Wifi: ${pg.wifi ? 'Yes' : 'No'}
+🍽 Food: ${pg.food ? 'Yes' : 'No'}
+🧺 Washing Machine: ${pg.washing_machine ? 'Yes' : 'No'}
+📍 Distance: ${pg.distance.toFixed(2)} km
+----------------------`).join('\n\n');
+}
+
+// Send query
+async function sendQuery() {
+  const userMessage = input.value.trim();
+  if (!userMessage) return;
+
+  addMessage(userMessage, 'user');
+  input.value = '';
+  sendBtn.disabled = true;
+
+  const typingDiv = addMessage("Bot is typing...", 'bot typing');
+
+  try {
+    const res = await fetch('/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: userMessage, user_lat: userLat, user_long: userLong })
+    });
+
+    chat.removeChild(typingDiv);
+
+    if (!res.ok) {
+      addMessage(`Error: ${res.status} ${res.statusText}`, 'bot');
+      sendBtn.disabled = false;
+      return;
+    }
+
+    const data = await res.json();
+    if (data.type === 'pg') {
+      addMessage(formatPGList(data.results), 'bot');
+    } else {
+      addMessage(data.response, 'bot');
+    }
+
+  } catch (err) {
+    chat.removeChild(typingDiv);
+    addMessage('Network error or backend not reachable.', 'bot');
+    console.error(err);
+  }
+
+  sendBtn.disabled = false;
+}
+
+sendBtn.addEventListener('click', sendQuery);
+input.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendQuery(); });
+</script>
+
+</body>
+</ht
